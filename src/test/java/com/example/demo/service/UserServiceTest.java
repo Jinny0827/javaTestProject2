@@ -1,8 +1,10 @@
 package com.example.demo.service;
 
+import com.example.demo.exception.CertificationCodeNotMatchedException;
 import com.example.demo.exception.ResourceNotFoundException;
 import com.example.demo.model.UserStatus;
 import com.example.demo.model.dto.UserCreateDto;
+import com.example.demo.model.dto.UserUpdateDto;
 import com.example.demo.repository.UserEntity;
 import org.junit.jupiter.api.Test;
 import org.mockito.BDDMockito;
@@ -98,6 +100,73 @@ public class UserServiceTest {
         // then
         assertThat(result.getId()).isNotNull();
         assertThat(result.getStatus()).isEqualTo(UserStatus.PENDING);
+        // assertThat(result.getCertificationCode()).isEqualTo("1,1");
+    }
+
+    @Test
+    void userUpdateDTO를_이용하여_유저_수정_가능() {
+        // given
+        UserUpdateDto userUpdateDto = UserUpdateDto.builder()
+                .address("Busan")
+                .nickname("wonjin22")
+                .build();
+
+        // 메일 전송 우회 위해 Mockito 이용
+        BDDMockito.doNothing().when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when
+        userService.update(1, userUpdateDto);
+
+
+        // then
+        UserEntity userEntity = userService.getById(1);
+        assertThat(userEntity.getId()).isNotNull();
+        assertThat(userEntity.getAddress()).isEqualTo("Busan");
+        assertThat(userEntity.getNickname()).isEqualTo("wonjin22");
+
+        // assertThat(result.getCertificationCode()).isEqualTo("1,1");
+    }
+
+    @Test
+    void user를_로그인하여_로그인_시간_변경() {
+        // given
+        UserUpdateDto userUpdateDto = UserUpdateDto.builder()
+                .address("Busan")
+                .nickname("wonjin22")
+                .build();
+
+        // when
+        userService.login(1);
+
+        // then
+        UserEntity userEntity = userService.getById(1);
+        assertThat(userEntity.getLastLoginAt()).isGreaterThan(0L);
+
+        // assertThat(result.getCertificationCode()).isEqualTo("1,1");
+    }
+
+    @Test
+    void PENDING_상태의_사용자는_인증코드로_ACTIVE_시킬수있다() {
+        // given
+        // when
+        userService.verifyEmail(2, "aaaa-aaaa-aaaa-aaaab");
+
+        // then
+        UserEntity userEntity = userService.getById(2);
+        assertThat(userEntity.getStatus()).isEqualTo(UserStatus.ACTIVE);
+
+        // assertThat(result.getCertificationCode()).isEqualTo("1,1");
+    }
+
+    @Test
+    void PENDING_상태의_사용자는_잘못된_인증코드로_ACTIVE_실패() {
+        // given
+        // when
+        // then
+        assertThatThrownBy(() -> {
+            userService.verifyEmail(2, "aaaa-aaaa-aaaa-aaaac");
+        }).isInstanceOf(CertificationCodeNotMatchedException.class);
+
         // assertThat(result.getCertificationCode()).isEqualTo("1,1");
     }
 }
